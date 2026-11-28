@@ -117,6 +117,33 @@ def verdict_text(fields, source_label):
     lines.append(DISCLAIMER)
     return '\n'.join(lines)
 
+def parse_meta(html):
+    '''Read only what the public product page serves any client before scripts run.'''
+    m = re.search(r'og:title" content="([^"]+)"', html)
+    title = m.group(1) if m else ''
+    title = re.sub(r'\s*-\s*AliExpress.*$', '', title).strip()
+    img = re.search(r'og:image" content="([^"]+)"', html)
+    if len(title) < 8:
+        return None
+    return {'title': title[:250], 'image': img.group(1) if img else ''}
+
+def fetch_item_meta(product_id):
+    '''One plain GET of the robots-allowed public /item/ page, following the site's own
+    redirects like a normal client. No guard bypass, no API calls, no retries.'''
+    try:
+        r = requests.get('https://www.aliexpress.com/item/%s.html' % product_id,
+                         headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+                                  'Accept-Language': 'en-US,en;q=0.9'}, timeout=25)
+        if r.status_code != 200 or len(r.text) < 5000:
+            raise ValueError('shell too small')
+        meta = parse_meta(r.text)
+        if meta:
+            print('ali_link_meta_ok', flush=True)
+        return meta
+    except Exception:
+        print('ali_link_meta_failed', flush=True)
+        return None
+
 def similar_search_url(keywords):
     return 'https://www.aliexpress.com/wholesale?SearchText=' + urllib.parse.quote(normalize_digits(keywords).strip())
 
@@ -126,7 +153,7 @@ def similar_reply(keywords):
             'بعتلي سكرين شوت أو أرقام أي نتيجة وأنا أحكم عليها بنفس المعايير.')
 
 INTRO = ('قسم فحص منتجات علي إكسبرس. ابعت لينك المنتج، أو سكرين شوت لصفحته، أو الأرقام نفسها (التقييم من 5، عدد المراجعات أو الطلبات، نسبة البائع الإيجابية)، وأنا أطلع حكم 🟢/🟡/🔴 بمعايير معلنة.\n'
-         'بصراحة: مفيش قناة قانونية مجانية تقرأ بيانات المنتج من الموقع تلقائياً (الـ API الرسمي محتاج حساب مطور معتمد، والصفحات بترجع فاضية للسيرفر)، وAlitools نفسه مالوش API عام وبيمنع القراءة الآلية — فمش هستخدمه ولا أدّعي تقييمه. الحكم هنا حساب البوت من الأرقام اللي بتبعتها.\n'
+         'بصراحة: أقدر أقرأ اسم المنتج من الصفحة العامة، لكن التقييم والمراجعات والطلبات ونسبة البائع مفيش قناة قانونية مجانية توصلهم للسيرفر (الـ API الرسمي محتاج حساب مطور معتمد)، وAlitools نفسه مالوش API عام — فمش هستخدمه ولا أدّعي تقييمه. الحكم هنا حساب البوت من الأرقام اللي بتبعتها.\n'
          '/cancel للإلغاء.')
 
 def state_of(chat):
@@ -187,6 +214,8 @@ def handle(msg):
         return
     if text and re.search(r'منتج مشابه|عايز زيه|عاوز زيه|بديل ليه|بديل له', text) and (st or extract_product_id(text)):
         words = re.split(r'مشابه|زيه|بديل', text)[-1].strip(' .:،')
+        if len(words) < 3 and st and st.get('title'):
+            words = st['title'][:80]
         if len(words) >= 3:
             touch(chat, awaiting=True)
             bot.send(chat, similar_reply(words))
@@ -196,8 +225,13 @@ def handle(msg):
         return
     pid = extract_product_id(text)
     if pid:
-        touch(chat, awaiting=True, product_id=pid)
-        bot.send(chat, 'وصلني لينك المنتج رقم ' + pid + '. زي ما وضحت، مقدرش أقرأ بياناته من الموقع تلقائياً. ابعت سكرين شوت لصفحة المنتج أو اكتب الأرقام: التقييم من 5، عدد المراجعات أو الطلبات، ونسبة البائع الإيجابية لو ظاهرة.')
+        meta = fetch_item_meta(pid)
+        touch(chat, awaiting=True, product_id=pid, title=(meta or {}).get('title'))
+        if meta and meta.get('title'):
+            bot.send(chat, 'المنتج: ' + meta['title'][:200] +
+                     '\nده كل اللي الصفحة العامة بتقوله لأي زائر قبل تسجيل الدخول: الاسم فقط. التقييم والمراجعات والطلبات ونسبة البائع بيتحملوا بطريقة مش متاحة قانوناً للسيرفر. ابعت سكرين شوت لصفحة المنتج أو اكتب الأرقام: التقييم من 5، عدد المراجعات أو الطلبات، ونسبة البائع الإيجابية لو ظاهرة.')
+        else:
+            bot.send(chat, 'وصلني لينك المنتج رقم ' + pid + '. زي ما وضحت، مقدرش أقرأ بياناته من الموقع تلقائياً. ابعت سكرين شوت لصفحة المنتج أو اكتب الأرقام: التقييم من 5، عدد المراجعات أو الطلبات، ونسبة البائع الإيجابية لو ظاهرة.')
         return
     if is_ali_short_link(text):
         touch(chat, awaiting=True)
