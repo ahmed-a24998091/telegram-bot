@@ -84,3 +84,32 @@ class GeoSourceTests(unittest.TestCase):
             self.assertFalse(self.prayer_valid(d))
         self.assertFalse(self.prayer_valid({}))
         self.assertFalse(self.weather_valid({}))
+
+def time_helper():
+    path = Path(__file__).resolve().parents[1] / 'voice_bot.py'
+    names = {'global_time'}
+    nodes = [n for n in ast.parse(path.read_text()).body
+             if isinstance(n, ast.FunctionDef) and n.name in names]
+    scope = {'re': re}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), 'exec'), scope)
+    return scope
+
+
+class GlobalTimeTests(unittest.TestCase):
+    def setUp(self):
+        self.scope = time_helper()
+
+    def test_time_answer_shape_and_zone(self):
+        place = {'name': 'Kampala', 'cc': 'UG', 'lat': 0.3476, 'lon': 32.5825, 'tz': 'Africa/Kampala'}
+        self.scope['geographic_place'] = lambda p: (place, 'NOTE')
+        out = self.scope['global_time']('أوغندا')
+        self.assertIn('الساعة الآن ', out)
+        self.assertIn('Kampala', out)
+        self.assertIn('UG', out)
+        self.assertIn('المنطقة الزمنية: Africa/Kampala', out)
+        self.assertIn('NOTE', out)
+        self.assertRegex(out, r'الساعة الآن [0-2][0-9]:[0-5][0-9] في ')
+
+    def test_time_error_passes_through_without_guessing(self):
+        self.scope['geographic_place'] = lambda p: (None, 'حدد المدينة والبلد')
+        self.assertEqual(self.scope['global_time']('مكان غير واضح'), 'حدد المدينة والبلد')
