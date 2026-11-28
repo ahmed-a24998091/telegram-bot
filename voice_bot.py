@@ -514,7 +514,7 @@ def navigation_handle(msg):
 bot.handle=navigation_handle
 
 def initialize_menu():
- commands=[{'command':key,'description':label}for key,label in [('menu','القائمة الرئيسية'),('study','الدراسة والتلخيص والأسئلة'),('academic','البحث الأكاديمي'),('feasibility','دراسة الجدوى، حالة التجهيز'),('sources','مصادر وبحث محدود'),('files','الملفات والتحويل'),('media','الصور والصوت'),('daily','الأدوات اليومية'),('settings','الخصوصية والمساعدة')]]
+ commands=[{'command':key,'description':label}for key,label in [('menu','القائمة الرئيسية'),('study','الدراسة والتلخيص والأسئلة'),('academic','البحث الأكاديمي'),('feasibility','دراسة الجدوى، حالة التجهيز'),('sources','مصادر وبحث محدود'),('files','الملفات والتحويل'),('media','الصور والصوت'),('daily','الأدوات اليومية'),('alicheck','فحص منتج علي إكسبرس'),('settings','الخصوصية والمساعدة')]]
  a=bot.tg('setMyCommands',data={'commands':json.dumps(commands,ensure_ascii=False),'scope':json.dumps({'type':'all_private_chats'})})
  b=bot.tg('setChatMenuButton',data={'menu_button':json.dumps({'type':'commands'})})
  print('command_menu_ready',bool(a.get('ok')and b.get('ok')),flush=True)
@@ -1858,6 +1858,13 @@ MENU_SECTIONS['textchecks']=(TEXT_CHECK_SECTION_TITLE+'\n'+TEXT_CHECK_SECTION_LI
 MENU_TASKS['reviewcompare_help']='ابدأ /reviewnew وابعت النص الأول. بعد التقرير ابعت /reviewcompare ثم النص الثاني. مقارنة حرفية لسلاسل8كلمات فقط بين النصين اللذين قدمتهما؛ لا بحث ويب ولا نسبة انتحال ولا كشف إعادة صياغة.'
 MENU_SECTIONS['menu'][1].insert(2,(TEXT_CHECK_SECTION_TITLE,'textchecks'))
 MENU_SECTIONS['academic']=(MENU_SECTIONS['academic'][0],[(label,target)for label,target in MENU_SECTIONS['academic'][1]if target not in ('task:reviewnew','task:proofnew')]+[(TEXT_CHECK_SECTION_TITLE,'textchecks')])
+
+MENU_SECTIONS['alicheck']=('فحص منتجات علي إكسبرس: حكم البوت 🟢/🟡/🔴 من أرقام تقدمها أنت (سكرين شوت أو أرقام مكتوبة)، بمعايير معلنة. لا قراءة تلقائية للموقع ولا اتصال بـ Alitools؛ الحكم حساب البوت وليس تقييم أي جهة.', [('فحص منتج','task:alicheck'),('لينك بحث عن منتج مشابه','task:alisimilar')])
+MENU_TASKS['alicheck']='ابعت /alicheck لبدء فحص منتج من علي إكسبرس بأرقام تقدمها أنت.'
+MENU_TASKS['alisimilar']='ابعت /alisimilar وبعدها اسم المنتج أو كلماته للينك بحث عام؛ التحقق من التقييم بيكون ببيانات ترسلها.'
+MENU_SECTIONS['menu'][1].insert(3,('فحص منتجات علي إكسبرس','alicheck'))
+
+import ali_bot
 
 if __name__=='__main__':
     initialize_menu()
