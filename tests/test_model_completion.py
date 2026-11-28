@@ -7,7 +7,7 @@ class ModelCompletion(unittest.TestCase):
    status_code=200
    def raise_for_status(self):pass
    def json(self):return {'choices':[{'finish_reason':finish,'message':{'content':'SYNTHETIC RESULT'}}],'candidates':[{'finishReason':'STOP'if finish=='stop'else'MAX_TOKENS','content':{'parts':[{'text':'SYNTHETIC RESULT'}]}}]}
-  scope={'requests':types.SimpleNamespace(post=lambda *a,**k:Response()),'GEMINI_KEY':'synthetic','GROQ_KEY':'synthetic','GEMINI_MODEL':'synthetic','GROQ_MODEL':'synthetic','SYSTEM':'synthetic','history':{}}
+  scope={'requests':types.SimpleNamespace(post=lambda *a,**k:Response()),'GEMINI_KEY':'synthetic','GROQ_KEY':'synthetic','GEMINI_MODEL':'synthetic','GROQ_MODEL':'synthetic','SYSTEM':'synthetic','history':{},'time':types.SimpleNamespace(monotonic=lambda:0.0)}
   exec(compile(ast.Module(body=nodes,type_ignores=[]),str(p),'exec'),scope);return scope
  def test_complete_providers_return(self):
   s=self.scope('stop')
