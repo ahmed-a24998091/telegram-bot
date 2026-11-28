@@ -323,7 +323,9 @@ def geographic_place(place):
  if not place:place='Cairo, Egypt'
  aliases={'طوكيو':'Tokyo, Japan','tokyo':'Tokyo, Japan','القاهرة':'Cairo, Egypt','القاهره':'Cairo, Egypt','cairo':'Cairo, Egypt','الرياض':'Riyadh, Saudi Arabia','جدة':'Jeddah, Saudi Arabia','جده':'Jeddah, Saudi Arabia'}
  place=aliases.get(place.strip().casefold(),place)
+ started=time.monotonic()
  r=requests.get(url+'/clock',params={'place':place,'geo':'1'},headers={'Authorization':'Bearer '+key},timeout=95);r.raise_for_status();d=r.json()
+ print('geo_lookup',round(time.monotonic()-started,1),flush=True)
  if d.get('error'):return None,d['error']
  if d.get('choices'):return None,'الاسم موجود في أكتر من مكان. حدد المدينة والبلد:\n'+'\n'.join(x['name']+'، '+x['cc']+' | '+x['kind']for x in d['choices'])
  if not all(k in d for k in('lat','lon','tz')):return None,'خدمة الإحداثيات لسه مش جاهزة. مش هخمن المكان.'
@@ -391,10 +393,25 @@ def global_prayers(place,method=None):
  lines=[('الفجر','Fajr'),('الشروق','Sunrise'),('الظهر','Dhuhr'),('العصر','Asr'),('المغرب','Maghrib'),('العشاء','Isha')]
  return 'مواقيت الصلاة المحسوبة لـ '+p['name']+'، '+p['cc']+'\n'+date+' | '+p['tz']+'\n'+'\n'.join(a+': '+tim[b]for a,b in lines)+'\nطريقة الحساب: '+str(meta['method'].get('name',method))+' ('+str(method)+')، العصر شافعي، تصحيح خطوط العرض العالية:زاوية.\n'+note+'\nإحداثيات: '+str(p['lat'])+', '+str(p['lon'])+'\nالمصدر: https://aladhan.com/prayer-times-api ؛ GeoNames CC BY4.0. مواقيت حسابية قد تختلف عن المسجد والجهة الرسمية، خصوصاً المناطق القطبية. لم أفعّل أي تنبيهات. لتغيير الطريقة: /prayer المكان | method=رقم'
 
+def global_time(place):
+ import datetime as dt
+ from zoneinfo import ZoneInfo
+ p,note=geographic_place(place)
+ if p is None:return note
+ now=dt.datetime.now(ZoneInfo(p['tz']))
+ day=['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'][now.weekday()]
+ return 'الساعة الآن '+now.strftime('%H:%M')+' في '+p['name']+'، '+p['cc']+' ('+day+' '+now.strftime('%Y-%m-%d')+')\nالمنطقة الزمنية: '+p['tz']+'\n'+note+'\nتحديد المكان GeoNames CC BY4.0. الوقت محسوب من توقيت UTC والمنطقة الزمنية للمكان، مش قياس محلي مستقل.'
+
 def geo_request(msg):
  text=(msg.get('text')or'').strip();chat=msg['chat']['id'];kind=None;place='';method=None
  if re.match(r'^/weather(?:\s|$)',text,re.I):kind='weather';place=text[8:].strip()
  elif re.match(r'^/prayer(?:s)?(?:\s|$)',text,re.I):kind='prayer';place=re.sub(r'^/prayers?\s*','',text,flags=re.I)
+ elif re.match(r'^/time(?:\s|$)',text,re.I):kind='time';place=re.sub(r'^/time\s*','',text,flags=re.I)
+ elif re.match(r'^الساع[ةه]\s+كام\s*(?:دلوقتي|حالا)?\s*[؟?]?$',text):kind='time';place=''
+ elif re.match(r'^(?:الساعة|الساعه|الوقت)(?:\s|$)',text):
+  m=re.match(r'^(?:الساعة|الساعه)\s*(?:كام\s*)?(?:(?:دلوقتي|حالا)\s*)?(?:في|فى)\s+(.+)$',text)or re.match(r'^الوقت\s+(?:(?:الآن|دلوقتي|حالا)\s+)?(?:في|فى)\s+(.+)$',text)
+  if not m:return False
+  kind='time';place=m[1].strip(' ؟?')
  elif re.match(r'^(?:الطقس|طقس|الجو)(?:\s|$)',text):
   kind='weather';place=re.sub(r'^(?:الطقس|طقس|الجو)\s*(?:(?:عامل ايه|ايه|النهارده)\s*)?(?:(?:في|فى)\s*)?','',text).strip(' ؟?')
  elif re.match(r'^(?:(?:مواقيت|مواعيد)\s+الصلا[ةه]|الصلا[ةه])(?:\s|$)',text):
@@ -404,8 +421,8 @@ def geo_request(msg):
  if re.search(r'تنبيه|ذكرني|فكرني|اشترك|اشتراك|كل يوم|قبل.*اذان|قبل.*أذان',text):return False
  match=re.search(r'\|\s*method=(\d+)\s*$',place)
  if match:method=int(match.group(1));place=place[:match.start()].strip()
- try:bot.send(chat,global_weather(place)if kind=='weather'else global_prayers(place,method))
- except Exception:bot.send(chat,'مصدر الطقس أو الصلاة مش متاح دلوقتي. مش هخمن المكان أو الأوقات. جرّب اسم المدينة والبلد.')
+ try:bot.send(chat,global_weather(place)if kind=='weather'else global_prayers(place,method)if kind=='prayer'else global_time(place))
+ except Exception:bot.send(chat,'مصدر الطقس أو الصلاة أو الوقت مش متاح دلوقتي. مش هخمن المكان أو الأوقات. جرّب اسم المدينة والبلد.')
  return True
 
 SOURCE_ORIGINAL=handle
@@ -889,6 +906,8 @@ def contextual_handle(msg):
  kind=None;place=None
  if match:kind='prayer'if match[1].lower().startswith('prayer')else match[1].lower();place=match[2]
  elif natural:kind='prayer'if'الصلاة'in natural[1]else'weather';place=natural[2]
+ time_natural=re.match(r'^(?:الساعة|الساعه|الوقت)\s+(?:كام\s+)?(?:في|فى)\s+(.+?)\s*[؟?]?$',text)
+ if kind is None and time_natural:kind='time';place=time_natural[1]
  elliptical=re.match(r'^(?:(?:طيب|طب)\s*)?(?:وفي|وفى|في|فى)\s+(.+?)\s*[؟?]?$',text)
  if elliptical and ctx.get('kind')in('weather','prayer','time'):
   kind=ctx['kind'];place=elliptical[1];msg={**msg,'text':'/'+kind+' '+place}
@@ -896,6 +915,8 @@ def contextual_handle(msg):
   kind='weather';place=ctx['place'];msg={**msg,'text':'/weather '+place}
  elif ctx.get('place')and re.fullmatch(r'(?:و|طيب\s+|طب\s+)?(?:مواقيت الصلاة|مواعيد الصلاة|الصلاة)(?:\s+(?:هناك|فيها|بقى|بقي))?[؟?]?',text):
   kind='prayer';place=ctx['place'];msg={**msg,'text':'/prayer '+place}
+ elif ctx.get('place')and re.fullmatch(r'(?:و|طيب\s+|طب\s+)?(?:الساعة|الساعه|الوقت)(?:\s+كام)?(?:\s+(?:هناك|فيها|بقى|بقي))?[؟?]?',text):
+  kind='time';place=ctx['place'];msg={**msg,'text':'/time '+place}
  # Reply text is the strongest reference. Otherwise reuse a recent visible response only for an explicit textual transform.
  ref=msg.get('reply_to_message',{}).get('text','');last=LAST_OUTPUT.get(chat,{})
  if not ref and now-last.get('time',0)<600:ref=last.get('text','')
