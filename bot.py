@@ -50,11 +50,11 @@ def ask_gemini(msgs):
             "contents": [{"role": "user" if m["role"] == "user" else "model",
                           "parts": [{"text": m["text"]}]} for m in msgs]}
     last = None
-    # لو موديل زحمة (503) أو وصل لحده (429) بنجرب اللي بعده
-    for model in [GEMINI_MODEL, "gemini-flash-lite-latest", "gemini-3.6-flash"]:
+    # لو موديل زحمة (503) أو وصل لحده (429) بنجرب اللي بعده. محاولتان بسقف قصير عشان الرد ميتأخرش.
+    for model in [GEMINI_MODEL, "gemini-flash-lite-latest"]:
         url = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model
         try:
-            r = requests.post(url, json=body, headers={"x-goog-api-key": GEMINI_KEY}, timeout=12)
+            r = requests.post(url, json=body, headers={"x-goog-api-key": GEMINI_KEY}, timeout=8)
         except Exception as e:
             last = e
             print("gemini_timeout", flush=True)
@@ -77,7 +77,7 @@ def ask_groq(msgs):
                       headers={"Authorization": "Bearer " + GROQ_KEY},
                       json={"model": GROQ_MODEL, "messages": [{"role": "system", "content": SYSTEM}] +
                             [{"role": "user" if m["role"] == "user" else "assistant", "content": m["text"]} for m in msgs]},
-                      timeout=12)
+                      timeout=8)
     r.raise_for_status()
     choice=r.json()["choices"][0]
     if choice.get("finish_reason")!="stop":raise ValueError("incomplete model response")
@@ -89,7 +89,7 @@ def ask_pollinations(msgs):
                       json={"model": "openai-fast",
                             "messages": [{"role": "system", "content": SYSTEM}] +
                             [{"role": "user" if m["role"] == "user" else "assistant", "content": m["text"]} for m in msgs]},
-                      timeout=90)
+                      timeout=30)
     r.raise_for_status()
     choice=r.json()["choices"][0]
     if choice.get("finish_reason")!="stop":raise ValueError("incomplete model response")
@@ -105,14 +105,15 @@ def answer(chat_id, text):
     if GROQ_KEY: providers.append(ask_groq)
     providers.append(ask_pollinations)            # احتياطي من غير مفتاح
     for p in providers:
+        started = time.monotonic()
         try:
             out = p(h)
-            print("reply_ready", p.__name__, flush=True)
+            print("reply_ready", p.__name__, round(time.monotonic() - started, 1), flush=True)
             if out:
                 h.append({"role": "model", "text": out})
                 return out
         except Exception as e:
-            print("provider_failed", p.__name__, flush=True)
+            print("provider_failed", p.__name__, round(time.monotonic() - started, 1), flush=True)
     h.pop()
     return "معلش، الخدمة مشغولة دلوقتي. جرب تاني بعد دقيقة."
 
