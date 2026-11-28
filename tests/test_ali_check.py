@@ -5,7 +5,7 @@ class AliCheckPure(unittest.TestCase):
     def scope(self):
         p = Path(__file__).resolve().parents[1] / 'ali_bot.py'
         names = ['normalize_digits', 'extract_product_id', 'is_ali_short_link', 'parse_numbers', 'verdict',
-                 'verdict_text', 'similar_search_url', 'similar_reply']
+                 'verdict_text', 'similar_search_url', 'similar_reply', 'parse_meta']
         nodes = [n for n in ast.parse(p.read_text()).body
                  if isinstance(n, (ast.FunctionDef, ast.Assign)) and
                  (isinstance(n, ast.Assign) or n.name in names)]
@@ -83,6 +83,17 @@ class AliCheckPure(unittest.TestCase):
         self.assertIn('🟢', t)
         self.assertIn('مش تقييم Alitools', t)
         self.assertIn('المعايير', t)
+
+    def test_parse_meta_public_shell(self):
+        s = self.scope()
+        html = ('<meta property="og:url" content="//www.aliexpress.com/item/3256813008730911.html" />'
+                '<meta property="og:title" content="French Hand And Foot Wear Nail Set Summer Short Square Matte - AliExpress 66" />'
+                '<meta property="og:image" content="https://ae-pic-a1.aliexpress-media.com/kf/x.jpg"/>')
+        meta = s['parse_meta'](html)
+        self.assertEqual(meta['title'], 'French Hand And Foot Wear Nail Set Summer Short Square Matte')
+        self.assertTrue(meta['image'].startswith('https://'))
+        self.assertIsNone(s['parse_meta']('<html><head></head></html>'))
+        self.assertIsNone(s['parse_meta']('<meta property="og:title" content=""/>'))
 
     def test_similar_url(self):
         s = self.scope()
