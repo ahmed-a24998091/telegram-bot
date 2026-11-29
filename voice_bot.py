@@ -1721,6 +1721,9 @@ HEALTH_HANDLE=bot.handle
 def health_handle(msg):
  try:
   if msg['chat'].get('type')=='private'and(msg.get('text')or'').strip()=='/status':
+   owner=int(os.environ.get('OWNER_TELEGRAM_ID','0')or 0)
+   if not owner or msg['chat']['id']!=owner or msg.get('from',{}).get('id')!=owner:
+    bot.send(msg['chat']['id'],'أمر الحالة التفصيلي خاص بصاحب البوت بس. البوت شغال وبيرد عادي.');return
    s=health_snapshot();bot.send(msg['chat']['id'],'حالة العملية الحالية فقط، ليست ضمان تشغيل مستمر:\n'+('الاستقبال والمجدول استجابا مؤخراً.'if s['ready']else'يوجد فحص لم ينجح بعد أو إشارة متأخرة.')+'\nآخر استقبال ناجح بالثواني: '+str(s['poll_age_s'])+'\nآخر دورة مجدول ناجحة بالثواني: '+str(s['scheduler_age_s'])+'\nعداد أخطاء العملية: '+json.dumps(s['failures'],ensure_ascii=False)+'\nهذه مؤشرات محلية تمسح عند إعادة التشغيل، ولا تختبر جودة الإجابات أو كل المصادر.');return
   return HEALTH_HANDLE(msg)
  except Exception:health_mark('handler',False);raise
@@ -1754,7 +1757,7 @@ def functional_reminders_loop():
   time.sleep(30)
 conversion_bot.finish_bot.EXTRA.reminders_loop=functional_reminders_loop
 MENU_SECTIONS['settings'][1].append(('حالة الاستقبال والمجدول','task:status'))
-MENU_TASKS['status']='مؤشرات الاستقبال والمجدول للعملية الحالية: /status. ليست اختباراً لكل الخدمات أو ضماناً للاستمرار.'
+MENU_TASKS['status']='مؤشرات الاستقبال والمجدول للعملية الحالية: /status، وهو أمر خاص بصاحب البوت فقط. ليست اختباراً لكل الخدمات أو ضماناً للاستمرار.'
 
 # Only one unfinished text-intake form per chat. Completed reports remain available.
 INTAKE_COMMANDS={'/proofnew':'proof','/reviewnew':'review','/studynew':'study','/academicnew':'study','/feasibilitynew':'financial'}
