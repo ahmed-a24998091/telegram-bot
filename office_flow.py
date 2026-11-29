@@ -1,6 +1,7 @@
 """Office request routing, bounded media intake and editable formatted outputs."""
 import io,json,re,time,threading
 import bot
+from bounded_dict import TTLMap
 import generate_bot as G
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -12,7 +13,7 @@ from openpyxl.utils import get_column_letter
 
 ORIGINAL=bot.handle
 SEND=bot.send
-LAST={}
+LAST=TTLMap(1800,200)
 LOCK=threading.BoundedSemaphore(2)
 
 def remember_send(chat,text):
