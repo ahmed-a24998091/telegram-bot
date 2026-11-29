@@ -6,6 +6,7 @@
 import os, io, time, threading, urllib.parse, re, base64, json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import requests
+from bounded_dict import TTLMap
 
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
 def _env_keys(name):
@@ -49,10 +50,10 @@ SYSTEM = ("انت مساعد شخصي ذكي اسمه 'مساعد أحمد'، ب
           "افتكر اللي اتقال في المحادثة وكمّل عليه ومتسألش نفس السؤال مرتين. لو الرسالة قصيرة أو مش واضحة (زي 'اه' أو 'اسمها') اربطها بآخر كلام في المحادثة وكمّل عليه، ولو لسه مش واضح اسأل سؤال واحد بس. "
           "أنت تعرف وصف آخر صورة من سجل المحادثة لكن مش شايف الصورة نفسها. لو المستخدم اشتكى من الصورة اعتذر باختصار واطلب التعديل المطلوب من غير ما تدعي إنك فحصتها. متخترعش روابط أو مرفقات، ومتقولش إنك بعت صورة. لو مش عارف قول بصراحة. طلبات الصور بتتفهم باللغة الطبيعية ومش محتاجة كلمة معينة. لو الطلب ناقص اسأل عن التفصيلة الناقصة فقط. الفيديو مش متاح.")
 API = "https://api.telegram.org/bot%s/" % TELEGRAM_TOKEN
-history = {}          # chat_id -> قايمة رسايل
-last_image = {}       # chat_id -> وقت آخر صورة (عشان نلتزم بحد Pollinations)
+history = TTLMap(86400, 500)   # chat_id -> قايمة رسايل (حد أقصى للمحادثات وعمر يوم)
+last_image = TTLMap(3600, 500) # chat_id -> وقت آخر صورة (عشان نلتزم بحد Pollinations)
 image_lock = threading.Lock()
-last_image_request = {}
+last_image_request = TTLMap(3600, 500)
 
 IMAGE_WORDS = ("هات صور", "هات صوره", "عايز صور", "عايز صوره", "اعمل صور", "اعملي صور", "ارسم", "إرسم", "ارسملي", "صورة", "صوره", "صور لي", "اعملي صورة", "ولد صورة", "generate image", "draw ")
 
