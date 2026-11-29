@@ -27,6 +27,12 @@ class MemoryStore:
             conn.execute('''CREATE TABLE IF NOT EXISTS bot_memory_facts (
                 id BIGSERIAL PRIMARY KEY, chat_id BIGINT NOT NULL,
                 body TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
+            conn.execute('''CREATE TABLE IF NOT EXISTS bot_style_samples (
+                id BIGSERIAL PRIMARY KEY, chat_id BIGINT NOT NULL,
+                body TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
+            conn.execute('''CREATE TABLE IF NOT EXISTS bot_style_profile (
+                chat_id BIGINT PRIMARY KEY,
+                body TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
 
     def enabled(self, chat_id):
         with self.connect() as conn:
@@ -74,10 +80,56 @@ class MemoryStore:
                 ORDER BY id DESC LIMIT 12''', (chat_id, patterns)).fetchall()
         return [{'role': r[0], 'text': r[1]} for r in reversed(rows)]
 
+    def style_add(self, chat_id, text):
+        with self.connect() as conn:
+            conn.execute('INSERT INTO bot_style_samples(chat_id,body) VALUES (%s,%s)', (chat_id, text[:4000]))
+            # آخر 50 عينة بس لكل شات.
+            conn.execute('''DELETE FROM bot_style_samples WHERE chat_id=%s AND id NOT IN (
+                SELECT id FROM bot_style_samples WHERE chat_id=%s ORDER BY id DESC LIMIT 50)''', (chat_id, chat_id))
+
+    def style_samples(self, chat_id):
+        with self.connect() as conn:
+            return [r[0] for r in conn.execute(
+                'SELECT body FROM bot_style_samples WHERE chat_id=%s ORDER BY id', (chat_id,)).fetchall()]
+
+    def style_count(self, chat_id):
+        with self.connect() as conn:
+            row = conn.execute('SELECT count(*) FROM bot_style_samples WHERE chat_id=%s', (chat_id,)).fetchone()
+            return row[0] if row else 0
+
+    def style_save_profile(self, chat_id, stats):
+        import json as _json
+        with self.connect() as conn:
+            conn.execute('''INSERT INTO bot_style_profile(chat_id,body,updated_at) VALUES (%s,%s,NOW())
+                ON CONFLICT(chat_id) DO UPDATE SET body=EXCLUDED.body, updated_at=NOW()''',
+                (chat_id, _json.dumps(stats, ensure_ascii=False)))
+
+    def style_profile(self, chat_id):
+        import json as _json
+        with self.connect() as conn:
+            row = conn.execute('SELECT body FROM bot_style_profile WHERE chat_id=%s', (chat_id,)).fetchone()
+        if not row:
+            return None
+        try:
+            return _json.loads(row[0])
+        except Exception:
+            return None
+
+    def style_clear_samples(self, chat_id):
+        with self.connect() as conn:
+            conn.execute('DELETE FROM bot_style_samples WHERE chat_id=%s', (chat_id,))
+
+    def style_clear(self, chat_id):
+        with self.connect() as conn:
+            conn.execute('DELETE FROM bot_style_samples WHERE chat_id=%s', (chat_id,))
+            conn.execute('DELETE FROM bot_style_profile WHERE chat_id=%s', (chat_id,))
+
     def forget_all(self, chat_id):
         with self.connect() as conn:
             conn.execute('DELETE FROM bot_memory_messages WHERE chat_id=%s', (chat_id,))
             conn.execute('DELETE FROM bot_memory_facts WHERE chat_id=%s', (chat_id,))
+            conn.execute('DELETE FROM bot_style_samples WHERE chat_id=%s', (chat_id,))
+            conn.execute('DELETE FROM bot_style_profile WHERE chat_id=%s', (chat_id,))
 
 
 def bounded_context(recent, recalled, facts, query):
