@@ -22,7 +22,9 @@ def local_clock(place=''):
         zone=place;label=place;note=''
     else:
         url=os.environ.get('CONVERTER_URL','').rstrip('/');key=os.environ.get('CONVERTER_KEY','')
-        lookup_place={'tokyo':'Tokyo, Japan','طوكيو':'Tokyo, Japan','manaus':'Manaus, Brazil','القاهره':'Cairo, Egypt','جده':'Jeddah, Saudi Arabia','الرياض':'Riyadh, Saudi Arabia'}.get(clock_normalize(place),place)
+        lookup_place={'tokyo':'Tokyo, Japan','طوكيو':'Tokyo, Japan','manaus':'Manaus, Brazil','القاهره':'Cairo, Egypt','جده':'Jeddah, Saudi Arabia','الرياض':'Riyadh, Saudi Arabia','غزه':'Gaza, Palestinian Territory'}.get(clock_normalize(place),place)
+        wake=getattr(bot,'converter_ready',None)
+        if callable(wake):wake(url)
         response=requests.get(url+'/clock',params={'place':lookup_place},headers={'Authorization':'Bearer '+key},timeout=95);response.raise_for_status();data=response.json()
         if data.get('error'):return data['error']
         if data.get('choices'):return 'الاسم موجود بأكتر من توقيت. اكتب المدينة ومعاها البلد (مثلاً Queenstown, New Zealand):\n'+'\n'.join(x['name']+'، '+x['cc']+' | '+x['tz']for x in data['choices'])
@@ -47,6 +49,8 @@ def clock_request(text,chat,reply,now):
     match=re.search(r'(?:بتوقيت|توقيت|وفي|وفى|في|فى|\bin)\s+(.+)',text,re.I)
     if match:
         place=match.group(1).strip(' ؟?،,.!')
+        place=re.sub(r'\s+(?:على|علي)\s+(?:سبيل|سيبل)\s+المثال\s*$','',place)
+        place=re.sub(r'\s+(?:مثلاً|مثلا|تقريباً|تقريبا)\s*$','',place)
         place=re.sub(r'\s+(?:الساعة|الساعه|كام|دلوقتي|الآن|الان|now).*$','',place,flags=re.I).strip()
         return place
     if re.search(r'بتوقيت|توقيت\s+',norm):return ''
