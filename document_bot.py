@@ -156,7 +156,7 @@ def handle(msg):
                 memory_bot.STORE.consent(chat, True)
             else:
                 memory_bot.STORE.consent(chat, False)
-                bot.send(chat, 'ذاكرة النصوص الدائمة اختيارية على Neon. ابعت /memory_on لتفعيلها، /memory_off لإيقافها و/forget لمسح المحفوظ.')
+                bot.send(chat, 'ذاكرة النصوص الدائمة اختيارية وخاصة بشاتك بس. ابعت /memory_on لتفعيلها، /memory_off لإيقافها و/forget لمسح المحفوظ.')
         return handle_document(msg)
     return ORIGINAL(msg)
 
