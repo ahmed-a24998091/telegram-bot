@@ -6,6 +6,7 @@ import re
 import unicodedata
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import requests
+from bounded_dict import TTLMap
 DAYS=['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد']
 def clock_normalize(value):
     value=unicodedata.normalize('NFKC',value).casefold()
@@ -32,7 +33,7 @@ def local_clock(place=''):
     now=dt.datetime.now(ZoneInfo(zone));suffix='صباحاً' if now.hour<12 else 'مساءً'
     return f'{label}\n{DAYS[now.weekday()]} {now:%Y-%m-%d}\n{now:%I:%M:%S} {suffix}\nالمنطقة الزمنية: {zone}\n{note}'.strip()
 
-CLOCK_CONTEXT={}
+CLOCK_CONTEXT=TTLMap(600,500)
 
 def clock_request(text,chat,reply,now):
     text=text.strip()
@@ -64,8 +65,8 @@ import bot
 import office_bot
 
 ORIGINAL=bot.handle
-LAST_PHOTO={}
-CLARIFY_COUNT={}
+LAST_PHOTO=TTLMap(600,500)
+CLARIFY_COUNT=TTLMap(600,500)
 TRANSLATE=re.compile(r"ترجم|ترجمة|ترجمه|translate|translation",re.I)
 EDIT=re.compile(r'(?:خلي|خلّي|غير|غيّر|بدل|بدّل|عدل|عدّل|لبس|يلبس|البس|شيل|امسح|ضيف|اضف|أضف|حط|بدلة|بدله|خلفية|خلفيه|رتوش|فوتوشوب|photoshop|edit|remove|replace|wear)',re.I)
 OCR=re.compile(r'(?:استخرج|اقرا|اقرأ|حول.*نص|حوّل.*نص|النص|الكلام المكتوب|ocr|extract.*text)',re.I)
