@@ -9,6 +9,7 @@ import requests
 import urllib.parse
 import bot
 import intent_bundle
+from bounded_dict import TTLMap
 """Small conservative rules for news intent and numbered task boundaries."""
 import re
 NEWS=re.compile(r'(?:الأخبار|الاخبار|أخبار|اخبار|\bnews\b)',re.I)
@@ -42,7 +43,7 @@ ORIGINAL=bot.handle
 EXTRA=intent_bundle.office_bot.generate_bot.daily_bot.extra_bot
 DAILY=intent_bundle.office_bot.generate_bot.daily_bot
 TZ=EXTRA.TZ
-CACHE={}
+CACHE=TTLMap(3600,200)
 BASE_SEND=bot.send
 OLD_GEMINI=bot.ask_gemini
 
@@ -374,7 +375,7 @@ def football(text=''):
     out='\n\n'.join(rows);CACHE[key]=(time.monotonic(),out);return out
 
 
-FX_CACHE={}
+FX_CACHE=TTLMap(7200,100)
 def currency_request(text):
     text=text.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩٫','0123456789.')).strip()
     if text.startswith('/fx'):
