@@ -57,7 +57,7 @@ def owner_handle(msg):
             enabled = True
         if text == '/memory_on':
             STORE.consent(chat_id, True)
-            bot.send(chat_id, 'تم تشغيل الذاكرة الدائمة للنصوص في قاعدة بيانات Neon. /memory_off لإيقافها، و/forget لمسح المحفوظ.')
+            bot.send(chat_id, 'تم تشغيل الذاكرة الدائمة للنصوص. بتتحفظ مشفرة وخاصة بشاتك بس. /memory_off لإيقافها، و/forget لمسح المحفوظ.')
             return
         if text == '/memory_off':
             STORE.consent(chat_id, False)
@@ -72,7 +72,7 @@ def owner_handle(msg):
             return
         if enabled is None:
             STORE.consent(chat_id, False)
-            bot.send(chat_id, 'تقدر تشغل ذاكرة دائمة لنصوص محادثتك على Neon. كل شات له ذاكرة منفصلة. مش بنحفظ ملفات الصور والصوت الأصلية، والتذكر مش مضمون لكل تفصيلة. ابعت /memory_on للموافقة أو كمل من غير حفظ دائم. /forget يمسح المحفوظ و/memory_off يوقف الحفظ.')
+            bot.send(chat_id, 'تقدر تشغل ذاكرة دائمة لنصوص محادثتك. كل شات له ذاكرة منفصلة ومش بنحفظ ملفات الصور والصوت الأصلية، والتذكر مش مضمون لكل تفصيلة. ابعت /memory_on للموافقة أو كمل من غير حفظ دائم. /forget يمسح المحفوظ و/memory_off يوقف الحفظ.')
         if enabled and text.startswith('/remember '):
             STORE.remember(chat_id, text[len('/remember '):])
             bot.send(chat_id, 'حفظت المعلومة في ذاكرتك.')
